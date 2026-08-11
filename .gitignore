@@ -1,0 +1,27 @@
+# === Segredos e credenciais (NUNCA commitar) ===
+.env
+.env.*
+*credentials*
+*secret*
+*.key
+*.pem
+
+# === Arquivos de dados (evite commitar dados reais) ===
+*.csv
+*.sqlite
+*.db
+# Obs: este projeto não usa .json hoje. Se um dia precisar commitar
+# um config .json legítimo, descomente a linha abaixo e libere o arquivo
+# específico com "git add -f nome.json".
+# *.json
+
+# === Sistema operacional ===
+.DS_Store
+Thumbs.db
+
+# === Editores ===
+.vscode/
+.idea/
+
+# === Dependências (caso o projeto cresça) ===
+node_modules/
