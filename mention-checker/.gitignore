@@ -1,0 +1,7 @@
+# Nunca versionar segredos nem resultados/dados locais
+.env
+*.env
+resultados_*.csv
+empresas_e_prompts.csv
+__pycache__/
+*.pyc

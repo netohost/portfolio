@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mention Checker — teste de menções em IA</title>
+  <style>
+    :root { --azul: #2b5cff; --cinza: #f4f5f7; --borda: #dcdfe6; --verde: #1a7f37; --vermelho: #b42318; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+           margin: 0; background: var(--cinza); color: #1c1e21; line-height: 1.5; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; }
+    h1 { margin: 0 0 4px; font-size: 26px; }
+    .sub { color: #5a6270; margin: 0 0 24px; }
+    .card { background: #fff; border: 1px solid var(--borda); border-radius: 12px;
+            padding: 24px; margin-bottom: 20px; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; }
+    .hint { font-weight: 400; color: #6b7280; font-size: 13px; margin: 0 0 8px; }
+    input[type=text], textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--borda);
+            border-radius: 8px; font-size: 15px; font-family: inherit; margin-bottom: 18px; }
+    textarea { resize: vertical; }
+    button { background: var(--azul); color: #fff; border: 0; border-radius: 8px;
+             padding: 12px 22px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    button:hover { filter: brightness(0.95); }
+    .banner { padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; }
+    .banner.warn { background: #fff4e5; border: 1px solid #ffcf99; color: #7a4b00; }
+    .banner.err  { background: #fdeceb; border: 1px solid #f5b5b0; color: var(--vermelho); }
+    .banner.info { background: #eaf1ff; border: 1px solid #b9ccff; color: #1c3fa8; }
+    .result { border: 1px solid var(--borda); border-radius: 10px; margin-bottom: 16px; overflow: hidden; }
+    .result .head { display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+                    background: #fafbfc; border-bottom: 1px solid var(--borda); }
+    .tag { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+    .tag.sim { background: #e6f4ea; color: var(--verde); }
+    .tag.nao { background: #fdeceb; color: var(--vermelho); }
+    .tag.erro { background: #fff4e5; color: #7a4b00; }
+    .result .prompt { font-weight: 600; }
+    .result .body { padding: 12px 16px; }
+    .result .body h4 { margin: 12px 0 6px; font-size: 13px; text-transform: uppercase;
+                       letter-spacing: .04em; color: #6b7280; }
+    .sources { margin: 0; padding-left: 18px; }
+    .answer { white-space: pre-wrap; background: var(--cinza); padding: 12px; border-radius: 8px;
+              font-size: 14px; max-height: 260px; overflow: auto; }
+    details summary { cursor: pointer; color: var(--azul); font-weight: 600; }
+    footer { color: #8a909c; font-size: 13px; text-align: center; margin-top: 30px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Mention Checker</h1>
+    <p class="sub">Descubra se a sua marca aparece quando a IA responde perguntas reais (com busca na web ativada). Modelo: <strong>{{ model }}</strong></p>
+
+    {% if not has_key %}
+      <div class="banner warn">
+        ⚠️ A chave <code>GEMINI_API_KEY</code> não está configurada neste ambiente.
+        Antes de rodar, no terminal: <code>export GEMINI_API_KEY="sua_chave"</code> e reinicie o app.
+      </div>
+    {% endif %}
+
+    {% if error %}
+      <div class="banner err">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" class="card">
+      <label for="empresa">Nome da empresa *</label>
+      <p class="hint">Ex.: Contabilizei</p>
+      <input type="text" id="empresa" name="empresa" value="{{ empresa }}" placeholder="Nome da sua empresa" required>
+
+      <label for="site">Site da empresa (opcional)</label>
+      <p class="hint">Ajuda a detectar a marca também pelas <em>fontes citadas</em>. Ex.: contabilizei.com.br</p>
+      <input type="text" id="site" name="site" value="{{ site }}" placeholder="https://exemplo.com.br">
+
+      <label for="info">Informações relevantes / apelidos (opcional)</label>
+      <p class="hint">Outros nomes pelos quais a empresa é conhecida (nome fantasia, produto, sigla), separados por vírgula. Usamos isso para detectar a menção com mais precisão.</p>
+      <input type="text" id="info" name="info" value="{{ info }}" placeholder="ContaZil, Conta Fácil, ...">
+
+      <label for="prompts">Prompts para testar *</label>
+      <p class="hint">Uma pergunta por linha, do jeito que um cliente perguntaria à IA. <strong>Não</strong> cite o nome da sua empresa aqui — o objetivo é ver se ela aparece sozinha.</p>
+      <textarea id="prompts" name="prompts" rows="5" placeholder="melhores contabilidades online para pequenas empresas no Brasil
+alternativas à ContaAzul para pequenas empresas">{{ prompts }}</textarea>
+
+      <button type="submit">Testar menções</button>
+    </form>
+
+    {% if results is not none %}
+      <div class="card">
+        <h2 style="margin-top:0;">Resultados <span style="color:#8a909c;font-weight:400;font-size:15px;">({{ today }})</span></h2>
+
+        {% for r in results %}
+          {% if r.ok %}
+            <div class="result">
+              <div class="head">
+                {% if r.apareceu %}
+                  <span class="tag sim">APARECEU</span>
+                {% else %}
+                  <span class="tag nao">NÃO APARECEU</span>
+                {% endif %}
+                <span class="prompt">{{ r.prompt }}</span>
+              </div>
+              <div class="body">
+                <p style="margin:0;color:#6b7280;font-size:13px;">
+                  No texto: {{ "sim" if r.no_texto else "não" }} ·
+                  Nas fontes: {{ "sim" if r.nas_fontes else "não" }}
+                </p>
+                <h4>Fontes citadas pela IA</h4>
+                {% if r.fontes %}
+                  <ul class="sources">
+                    {% for s in r.fontes %}<li>{{ s }}</li>{% endfor %}
+                  </ul>
+                {% else %}
+                  <p style="margin:0;color:#8a909c;">(nenhuma fonte retornada)</p>
+                {% endif %}
+                <h4>Resposta completa</h4>
+                <details>
+                  <summary>Ver resposta completa da IA</summary>
+                  <div class="answer">{{ r.resposta }}</div>
+                </details>
+              </div>
+            </div>
+          {% else %}
+            <div class="result">
+              <div class="head">
+                <span class="tag erro">ERRO</span>
+                <span class="prompt">{{ r.prompt }}</span>
+              </div>
+              <div class="body">
+                <div class="banner {{ 'warn' if r.kind in ['billing','rate_limit'] else 'err' }}" style="margin:0;">
+                  {{ r.error }}
+                </div>
+              </div>
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <footer>Protótipo gratuito · Gemini com Grounding (busca real na web) · dentro da cota gratuita</footer>
+  </div>
+</body>
+</html>
